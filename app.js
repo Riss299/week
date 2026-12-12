@@ -1,62 +1,72 @@
-const DEFAULT_DATE = "2026-09-01";
-const $ = (id) => document.getElementById(id);
-const MS_DAY = 86400000;
-const MONTHS = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
-const WEEKDAYS = ["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"];
+// 1 сентября 2026 года — начало первой учебной недели.
+const START = new Date(2026, 8, 1);
+const schedule = [
+ {day:0,name:"Понедельник",lessons:[
+  {time:"09:00–10:30",name:"Математическая статистика",weeks:[1]},
+  {time:"09:00–10:30",name:"Психология семьи",weeks:[2]},
+  {time:"10:50–12:20",name:"Возрастная психология"},
+  {time:"16:20–17:50",name:"Психодиагностика"},
+  {time:"18:00–19:30",name:"Психофизиология",weeks:[1]},
+  {time:"18:00–19:30",name:"История",weeks:[2]}]},
+ {day:1,name:"Вторник",lessons:[
+  {time:"08:50–10:20",name:"История"},
+  {time:"11:20–13:40",name:"Психофизиология"}]},
+ {day:2,name:"Среда",lessons:[
+  {time:"09:30–11:00",name:"Английский"},
+  {time:"11:10–15:10",name:"Общая и возрастная психология"}]},
+ {day:3,name:"Четверг",lessons:[
+  {time:"09:00–10:30",name:"Психология личности"},
+  {time:"10:40–12:10",name:"Математическая статистика"},
+  {time:"12:30–15:40",name:"Психодиагностика семьи"}]},
+ {day:4,name:"Пятница",lessons:[
+  {time:"09:00–10:30",name:"Психология личности"},
+  {time:"14:30–16:00",name:"Физкультура"}]},
+ {day:5,name:"Суббота",lessons:[
+  {time:"09:00–10:30",name:"Общая психология",weeks:[1]}]},
+ {day:6,name:"Воскресенье",lessons:[]}
+];
 
-function readSettings() {
-  try {
-    return {
-      date: localStorage.getItem("anchorDate") || DEFAULT_DATE,
-      week: Number(localStorage.getItem("anchorWeek") || "1")
-    };
-  } catch { return { date: DEFAULT_DATE, week: 1 }; }
+function getWeek(date){
+ const start = new Date(START.getFullYear(),START.getMonth(),START.getDate());
+ const current = new Date(date.getFullYear(),date.getMonth(),date.getDate());
+ const days = Math.floor((current-start)/86400000);
+ return ((Math.floor(days/7)%2)+2)%2+1;
 }
-function localDateFromISO(value) {
-  const [y,m,d] = value.split("-").map(Number);
-  return new Date(y,m-1,d,12,0,0,0);
+function activeLessons(day,week){
+ return day.lessons.filter(item=>!item.weeks||item.weeks.includes(week));
 }
-function formatDate(d) { return `${d.getDate()} ${MONTHS[d.getMonth()]}`; }
-function formatRange(a,b) {
-  if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear())
-    return `${a.getDate()}–${b.getDate()} ${MONTHS[b.getMonth()]} ${b.getFullYear()}`;
-  return `${formatDate(a)} – ${formatDate(b)} ${b.getFullYear()}`;
+function lessonHTML(item){
+ return `<div class="lesson"><div class="lesson-time">${item.time}</div><div class="lesson-name">${item.name}</div></div>`;
 }
-function render() {
-  const settings = readSettings();
-  const anchor = localDateFromISO(settings.date);
-  const now = new Date();
-  const today = new Date(now.getFullYear(),now.getMonth(),now.getDate(),12);
-  const dayDiff = Math.floor((today-anchor)/MS_DAY);
-  const block = Math.floor(dayDiff/7);
-  const week = ((settings.week - 1 + block) % 2 + 2) % 2 + 1;
-  const start = new Date(anchor.getTime() + block*7*MS_DAY);
-  const end = new Date(start.getTime() + 6*MS_DAY);
-  const daysLeft = Math.max(0, Math.ceil((new Date(end.getFullYear(),end.getMonth(),end.getDate(),12)-today)/MS_DAY));
-  $("weekNumber").textContent = week;
-  $("weekName").textContent = week === 1 ? "ЧИСЛИТЕЛЬ" : "ЗНАМЕНАТЕЛЬ";
-  $("dateRange").textContent = formatRange(start,end);
-  $("todayLabel").textContent = `Сегодня · ${WEEKDAYS[now.getDay()]}, ${formatDate(today)}`;
-  $("nextChange").textContent = daysLeft === 0 ? "Следующая неделя начинается завтра" : `Через ${daysLeft} ${daysLeft===1?"день":daysLeft<5?"дня":"дней"}`;
-  $("startDate").textContent = `${formatDate(anchor)} ${anchor.getFullYear()} · ${settings.week===1?"первая":"вторая"} неделя`;
-  $("anchorDate").value = settings.date;
-  $("anchorWeek").value = String(settings.week);
-  document.title = `${week} неделя — ${week===1?"числитель":"знаменатель"}`;
+function render(){
+ const now = new Date();
+ const week = getWeek(now);
+ const day = schedule[now.getDay()];
+ const heading = `${day.name} ${String(now.getDate()).padStart(2,"0")}.${String(now.getMonth()+1).padStart(2,"0")}`;
+ document.getElementById("weekNumber").textContent = week;
+ document.getElementById("weekCaption").textContent = week===1 ? "первая учебная неделя" : "вторая учебная неделя";
+ document.getElementById("weekDate").textContent = "Отсчёт с 1 сентября 2026";
+ document.getElementById("weekProgress").style.width = week===1 ? "50%" : "100%";
+ document.getElementById("todayHeading").textContent = heading;
+ const lessons = activeLessons(day,week);
+ document.getElementById("todaySchedule").innerHTML = lessons.length
+  ? lessons.map(lessonHTML).join("")
+  : '<div class="empty">Сегодня занятий нет. Можно немного выдохнуть ☁️</div>';
+ document.getElementById("allScheduleContent").innerHTML = schedule.slice(0,6).map(d =>
+  `<div class="day-block"><h3>${d.name}</h3>${
+   d.lessons.length ? d.lessons.map(item=>lessonHTML({
+    ...item,name:item.name+(item.weeks ? ` · ${item.weeks[0]} нед.` : "")
+   })).join("") : '<div class="empty">Занятий нет</div>'
+  }</div>`
+ ).join("");
 }
-$("settingsButton").addEventListener("click", () => $("settings").classList.toggle("hidden"));
-$("saveSettings").addEventListener("click", () => {
-  const date = $("anchorDate").value;
-  if (!date) return;
-  localStorage.setItem("anchorDate",date);
-  localStorage.setItem("anchorWeek",$("anchorWeek").value);
-  $("settings").classList.add("hidden");
-  render();
-});
-$("resetSettings").addEventListener("click", () => {
-  localStorage.removeItem("anchorDate"); localStorage.removeItem("anchorWeek");
-  render();
+document.getElementById("scheduleButton").addEventListener("click",()=>{
+ const panel = document.getElementById("allSchedule");
+ panel.classList.toggle("hidden");
+ document.getElementById("scheduleButton").innerHTML =
+  panel.classList.contains("hidden") ? 'Моё расписание <span>↗</span>' : 'Скрыть расписание <span>↙</span>';
 });
 render();
-document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
-if ("serviceWorker" in navigator && location.protocol.startsWith("http"))
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+if ("serviceWorker" in navigator) {
+ window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js"));
+}
